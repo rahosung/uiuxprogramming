@@ -26,6 +26,10 @@
     <h1>단어장</h1>
     <p class="header-description">매일 조금씩, 오래 남는 영어 단어 학습.</p>
 
+    <a class="sidebar-cta" href="#interaction-practice">
+      <span aria-hidden="true">＋</span> 단어 학습 시작하기
+    </a>
+
     <button id="menuToggle" class="secondary-button menu-toggle" type="button"
       aria-controls="mainNav" aria-expanded="false">
       메뉴 열기
@@ -205,9 +209,9 @@
             <fieldset id="studyReminderOptions" class="reminder-options" hidden>
               <legend>알림 받을 시간대</legend>
               <div class="inline-options">
-                <label><input type="radio" name="reminder-time" value="아침" disabled> 아침</label>
-                <label><input type="radio" name="reminder-time" value="오후" checked disabled> 오후</label>
-                <label><input type="radio" name="reminder-time" value="저녁" disabled> 저녁</label>
+                <label class="choice-chip"><input type="radio" name="reminder-time" value="아침" disabled><span>아침</span></label>
+                <label class="choice-chip"><input type="radio" name="reminder-time" value="오후" checked disabled><span>오후</span></label>
+                <label class="choice-chip"><input type="radio" name="reminder-time" value="저녁" disabled><span>저녁</span></label>
               </div>
             </fieldset>
           </div>

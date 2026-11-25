@@ -2,6 +2,19 @@
   box-sizing: border-box;
 }
 
+/* ----- 12주차: 여러 컴포넌트가 함께 쓰는 색 토큰 ----- */
+:root {
+  --surface: #ffffff;
+  --ink: #292a31;
+  --muted: #5e6272;
+  --line: #deddea;
+  --blue: #5b50c8;
+  --blue-hover: #4038a5;
+  --lavender: #ebe9ff;
+  --focus-ring: #b9b4ef;
+  --navy: #201c4d;
+}
+
 body {
   margin: 0;
   color: #292a31;
@@ -120,12 +133,11 @@ h3 {
 }
 
 .site-nav a:hover {
-  color: #4038a5;
-  background-color: #ebe9ff;
+  background-color: var(--lavender);
 }
 
-.site-nav a:focus {
-  outline: 3px solid #b9b4ef;
+.site-nav a:focus-visible {
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -234,10 +246,6 @@ h3 {
   margin-top: 10px;
 }
 
-#interaction-practice {
-  margin-top: 56px;
-}
-
 .interaction-item {
   margin-top: 20px;
   padding: 24px;
@@ -307,6 +315,13 @@ h3 {
 body.dark {
   color: #f4f4f8;
   background-color: #20212a;
+  /* ----- 12주차: 다크 모드에서 같은 토큰이 가리키는 값만 바꿉니다 ----- */
+  --surface: #2d2e38;
+  --ink: #f4f4f8;
+  --muted: #c7c8d6;
+  --line: #50515f;
+  --lavender: #3a3b47;
+  --focus-ring: #a79cff;
 }
 
 body.dark p,
@@ -355,16 +370,6 @@ body.dark .study-step {
   background-color: #2d2e38;
 }
 
-body.dark .secondary-button {
-  color: #f4f4f8;
-  border-color: #50515f;
-  background-color: #3a3b47;
-}
-
-body.dark .secondary-button:hover {
-  background-color: #4a4b59;
-}
-
 body.dark #studyProgress {
   color: #a79cff;
 }
@@ -384,15 +389,6 @@ body.dark #reviewHelp {
 }
 
 body.dark #myListsEmpty {
-  color: #c7c8d6;
-}
-
-body.dark .my-list-item {
-  border-color: #50515f;
-  background-color: #2d2e38;
-}
-
-body.dark .my-list-info span {
   color: #c7c8d6;
 }
 
@@ -445,10 +441,6 @@ body.dark .my-list-filter.is-active {
 }
 
 /* ----- 7주차: 단어 학습 시작 흐름 ----- */
-
-#studyFlow {
-  margin-top: 56px;
-}
 
 #studyProgress {
   color: #5b50c8;
@@ -529,23 +521,48 @@ body.dark .my-list-filter.is-active {
 }
 
 .secondary-button {
+  min-height: 48px;
   padding: 12px 18px;
-  border: 1px solid #bfc1d1;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  color: #292a31;
+  color: var(--ink);
   font: inherit;
   font-weight: 700;
-  background-color: #ffffff;
+  background-color: var(--surface);
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
 
 .secondary-button:hover {
-  background-color: #ebe9ff;
+  background-color: var(--lavender);
 }
 
-.secondary-button:focus {
-  outline: 3px solid #b9b4ef;
+.secondary-button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+/* ----- 12주차: 가장 약한 행동(삭제)을 위한 변형 클래스 ----- */
+.text-button {
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.text-button:hover {
+  color: var(--ink);
+  background-color: var(--lavender);
+}
+
+.text-button:focus-visible {
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -672,6 +689,29 @@ body.dark .my-list-filter.is-active {
   margin-top: 0;
 }
 
+/* ----- 12주차: 선택 상태를 보여 주는 시간대 선택 칩 ----- */
+.study-step .inline-options label.choice-chip span {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: var(--surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.study-step .inline-options input:checked + span {
+  border-color: var(--blue);
+  background-color: var(--lavender);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  font-weight: 700;
+}
+
+.study-step .inline-options input:focus-visible + span {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
 /* ----- 중간고사: 내 단어장 목록 ----- */
 
 #myListsEmpty {
@@ -684,45 +724,96 @@ body.dark .my-list-filter.is-active {
   display: none;
 }
 
+/* ----- 12주차: 데이터 한 건 → 카드 한 장 ----- */
 #myListsContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .my-list-item {
+  position: relative;
   display: flex;
+  flex-direction: column;
+  min-height: 220px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--blue);
+  border-radius: 14px;
+  background-color: var(--surface);
+}
+
+.my-list-item.is-completed {
+  border-top-color: var(--muted);
+}
+
+.my-list-item-top {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  border: 1px solid #deddea;
-  border-radius: 12px;
-  background-color: #ffffff;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+}
+
+.my-list-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background-color: var(--lavender);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.is-completed .my-list-state {
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+  color: var(--muted);
+}
+
+.my-list-created {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .my-list-info {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin-bottom: 16px;
+}
+
+.my-list-info strong {
+  font-size: 17px;
 }
 
 .my-list-info span {
-  color: #5e6272;
+  color: var(--muted);
   font-size: 14px;
 }
 
 .my-list-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  flex-shrink: 0;
+  margin-top: auto;
 }
 
-.my-list-actions .secondary-button {
+.my-list-actions .secondary-button,
+.my-list-actions .text-button {
   padding: 8px 14px;
+}
+
+@media (max-width: 700px) {
+  #myListsContainer {
+    grid-template-columns: 1fr;
+  }
 }
 
 #myListDetail {
@@ -747,33 +838,34 @@ body.dark .my-list-filter.is-active {
 
 .my-list-filter {
   padding: 8px 14px;
-  border: 1px solid #deddea;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  color: #292a31;
+  color: var(--ink);
   font: inherit;
   font-weight: 700;
-  background-color: #ffffff;
+  background-color: var(--surface);
   cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .my-list-filter:hover {
-  background-color: #ebe9ff;
+  background-color: var(--lavender);
 }
 
-.my-list-filter:focus {
-  outline: 3px solid #b9b4ef;
+.my-list-filter:focus-visible {
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
 .my-list-filter.is-active {
   color: #ffffff;
-  background-color: #5b50c8;
-  border-color: #5b50c8;
+  background-color: var(--blue);
+  border-color: var(--blue);
 }
 
-/* ----- 11주차: 색이 아니어도 선택 상태를 알 수 있도록 굵기·밑줄 추가 ----- */
-.site-nav a[aria-current="page"],
+/* ----- 11주차: 색이 아니어도 선택 상태를 알 수 있도록 굵기·밑줄 추가 -----
+   (12주차: 한 페이지 안의 위치 표시이므로 aria-current를 location으로 바꿨습니다) */
+.site-nav a[aria-current="location"],
 .my-list-filter[aria-pressed="true"] {
   font-weight: 800;
   text-decoration: underline;
@@ -841,23 +933,24 @@ input[type="email"]:focus {
 }
 
 .primary-button {
+  min-height: 48px;
   padding: 12px 18px;
   border: 0;
   border-radius: 8px;
   color: #ffffff;
   font: inherit;
   font-weight: 700;
-  background-color: #5b50c8;
+  background-color: var(--blue);
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.1s ease;
 }
 
 .primary-button:hover {
-  background-color: #4038a5;
+  background-color: var(--blue-hover);
 }
 
-.primary-button:focus {
-  outline: 3px solid #b9b4ef;
+.primary-button:focus-visible {
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -943,10 +1036,6 @@ input[type="email"]:focus {
     text-align: left;
   }
 
-  #interaction-practice {
-    margin-top: 40px;
-  }
-
   .interaction-item {
     padding: 20px;
   }
@@ -957,10 +1046,6 @@ input[type="email"]:focus {
   }
 
   /* 단계별 입력과 버튼을 한 열로 배치 */
-  #studyFlow {
-    margin-top: 40px;
-  }
-
   .study-step {
     padding: 20px;
   }
@@ -982,18 +1067,15 @@ input[type="email"]:focus {
     gap: 8px;
   }
 
-  /* 단어장 목록 항목을 세로로 배치 */
-  .my-list-item {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
+  /* 단어장 카드 안의 버튼을 폭에 맞춰 줄바꿈 */
   .my-list-actions {
     width: 100%;
   }
 
-  .my-list-actions .secondary-button {
-    flex: 1;
+  .my-list-actions .secondary-button,
+  .my-list-actions .text-button {
+    flex: 1 1 auto;
+    min-width: 110px;
   }
 
   /* 이메일 입력창과 버튼을 한 열로 배치 */
@@ -1006,8 +1088,96 @@ input[type="email"]:focus {
   .primary-button {
     width: 100%;
   }
+}
 
-  .primary-button {
+/* ----- 12주차: 넓은 화면의 왼쪽 고정 메뉴 -----
+   768px 이하의 접이식 메뉴는 그대로 두고, 901px 이상에서만
+   같은 메뉴 링크를 왼쪽 고정 탐색으로 바꿔 보여 줍니다. */
+.sidebar-cta {
+  display: none;
+}
+
+@media (min-width: 901px) {
+  .site-header {
+    position: fixed;
+    z-index: 5;
+    inset: 0 auto 0 0;
+    width: 250px;
+    height: 100vh;
+    overflow-y: auto;
+    max-width: none;
+    padding: 28px 18px 20px;
+    background-color: var(--navy);
+  }
+
+  .site-header .eyebrow {
+    color: #cfd2f5;
+  }
+
+  .site-header h1 {
+    color: #ffffff;
+  }
+
+  .site-header .header-description {
+    color: #cfd2f5;
+  }
+
+  /* 사이드바 폭만큼 비운 뒤, 남은 영역을 본문이 꽉 채웁니다.
+     헤더가 고정되면 본문이 화면 맨 위에 붙으므로 위쪽 여백도 줍니다. */
+  body {
+    padding-left: 250px;
+  }
+
+  main,
+  .site-footer {
+    max-width: none;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  main {
+    padding-top: 32px;
+  }
+
+  .menu-toggle {
+    display: none;
+  }
+
+  .sidebar-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     min-height: 48px;
+    margin: 20px 0 22px;
+    padding: 12px;
+    border-radius: 10px;
+    background-color: var(--focus-ring);
+    color: var(--navy);
+    font-weight: 800;
+  }
+
+  .site-nav {
+    width: 100%;
+  }
+
+  .site-nav ul {
+    display: grid;
+    gap: 6px;
+  }
+
+  .site-nav a {
+    color: #edf0ff;
+  }
+
+  .site-nav a:hover {
+    background-color: #30336e;
+  }
+
+  .site-nav a[aria-current="location"] {
+    color: #ffffff;
+    background-color: #393b87;
+    text-decoration: none;
+    box-shadow: inset 3px 0 0 var(--focus-ring);
   }
 }

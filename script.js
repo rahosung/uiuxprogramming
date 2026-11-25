@@ -405,10 +405,65 @@ function getVisibleMyLists() {
   });
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
+// ----- 12주차: 데이터 한 건으로 카드 한 장을 만드는 함수 -----
+// textContent만 사용하므로 별도의 이스케이프 처리가 필요 없습니다.
+function createMyListCard(list) {
+  const card = document.createElement("li");
+  card.className = list.completed ? "my-list-item is-completed" : "my-list-item";
+  card.dataset.id = list.id;
+
+  const top = document.createElement("div");
+  top.className = "my-list-item-top";
+
+  const state = document.createElement("span");
+  state.className = "my-list-state";
+  state.textContent = list.completed ? "완료" : "학습 중";
+  top.append(state);
+
+  const createdDate = new Date(list.createdAt);
+  if (!Number.isNaN(createdDate.getTime())) {
+    const time = document.createElement("time");
+    time.className = "my-list-created";
+    time.dateTime = createdDate.toISOString();
+    time.textContent = new Intl.DateTimeFormat("ko-KR", {
+      year: "numeric", month: "long", day: "numeric"
+    }).format(createdDate) + " 생성";
+    top.append(time);
+  }
+
+  const info = document.createElement("div");
+  info.className = "my-list-info";
+  const title = document.createElement("strong");
+  title.textContent = list.name;
+  const meta = document.createElement("span");
+  const reminderText = list.reminder ? ` · 알림 ${list.reminder} 받기` : "";
+  meta.textContent = `${list.date} 시작 · 하루 ${list.count}개${reminderText}`;
+  info.append(title, meta);
+
+  const actions = document.createElement("div");
+  actions.className = "my-list-actions";
+
+  const openButton = document.createElement("button");
+  openButton.type = "button";
+  openButton.className = "secondary-button";
+  openButton.dataset.action = "open";
+  openButton.textContent = "열기";
+
+  const toggleButton = document.createElement("button");
+  toggleButton.type = "button";
+  toggleButton.className = "secondary-button";
+  toggleButton.dataset.action = "toggle";
+  toggleButton.textContent = list.completed ? "학습 중으로 되돌리기" : "학습 완료로 표시";
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "text-button";
+  deleteButton.dataset.action = "delete";
+  deleteButton.textContent = "삭제";
+
+  actions.append(openButton, toggleButton, deleteButton);
+  card.append(top, info, actions);
+  return card;
 }
 
 // 목록 상태(비어 있음 / 항목 있음 / 필터 결과 없음)에 맞게 화면을 다시 그립니다.
@@ -427,22 +482,10 @@ function renderMyLists() {
     myListsEmptyAction.href = trulyEmpty ? "#interaction-practice" : "#myLists";
   }
 
-  myListsContainer.innerHTML = visibleLists.map(function (list) {
-    const reminderText = list.reminder ? ` · 알림 ${list.reminder} 받기` : "";
-
-    return `
-      <li class="my-list-item" data-id="${list.id}">
-        <div class="my-list-info">
-          <strong>${escapeHtml(list.name)}</strong>
-          <span>${list.date} 시작 · 하루 ${list.count}개${escapeHtml(reminderText)}</span>
-        </div>
-        <div class="my-list-actions">
-          <button type="button" class="secondary-button" data-action="open">열기</button>
-          <button type="button" class="secondary-button" data-action="delete">삭제</button>
-        </div>
-      </li>
-    `;
-  }).join("");
+  myListsContainer.innerHTML = "";
+  visibleLists.forEach(function (list) {
+    myListsContainer.append(createMyListCard(list));
+  });
 }
 
 function addMyList(entry) {
@@ -451,7 +494,9 @@ function addMyList(entry) {
     name: entry.name,
     date: entry.date,
     count: entry.count,
-    reminder: entry.reminder || ""
+    reminder: entry.reminder || "",
+    completed: false,
+    createdAt: new Date().toISOString()
   });
   nextListId += 1;
   renderMyLists();
@@ -473,11 +518,25 @@ myListsContainer.addEventListener("click", function (event) {
 
   if (button.dataset.action === "open") {
     const reminderText = list.reminder ? ` · 알림 ${list.reminder} 받기` : "";
+    const stateText = list.completed ? "완료" : "학습 중";
 
     openDetailId = id;
     myListDetailText.textContent =
-      `${list.name} · ${list.date} 시작 · 하루 ${list.count}개${reminderText}`;
+      `${list.name} · ${list.date} 시작 · 하루 ${list.count}개${reminderText} · ${stateText}`;
     myListDetail.hidden = false;
+    return;
+  }
+
+  // ----- 12주차: 완료 여부를 반대로 바꾸고 같은 카드의 버튼으로 초점을 유지 -----
+  if (button.dataset.action === "toggle") {
+    list.completed = !list.completed;
+    renderMyLists();
+
+    const refreshedItem = myListsContainer.querySelector(`.my-list-item[data-id="${id}"]`);
+    const refreshedToggle = refreshedItem
+      ? refreshedItem.querySelector('button[data-action="toggle"]')
+      : null;
+    refreshedToggle?.focus();
     return;
   }
 
@@ -559,13 +618,14 @@ function updateCurrentNav() {
     link.classList.toggle("is-current", current);
 
     if (current) {
-      link.setAttribute("aria-current", "page");
+      // 한 페이지 안에서 이동하는 메뉴이므로 "page"가 아닌 "location"을 씁니다.
+      link.setAttribute("aria-current", "location");
     } else {
       link.removeAttribute("aria-current");
     }
   });
 
-  const currentLink = document.querySelector('#mainNav a[aria-current="page"]');
+  const currentLink = document.querySelector('#mainNav a[aria-current="location"]');
   const pageName = currentLink ? currentLink.textContent.trim() : "서비스 정보";
   document.title = `${pageName} | 단어장`;
 }
