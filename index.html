@@ -146,6 +146,14 @@
       <h2>단어 학습 시작</h2>
       <p id="studyProgress" aria-live="polite">1 / 3 · 단어장 정보</p>
 
+      <!-- 13주차: 작성 중 새로고침해도 이어서 쓸 수 있도록 임시 보관 상태를 알립니다. -->
+      <div class="draft-notice">
+        <p id="draftStatus" role="status" aria-live="polite"></p>
+        <button id="draftDiscard" class="secondary-button" type="button" hidden>
+          처음부터 입력하기
+        </button>
+      </div>
+
       <form id="studyForm" novalidate aria-busy="false">
         <section class="study-step" data-step="1">
           <h3>단어장 정보</h3>

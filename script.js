@@ -149,6 +149,9 @@ function showStudyStep(step) {
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   }
+
+  // 13주차: 1~3단계로 이동할 때마다 현재 위치를 임시 보관합니다. 완료(4단계)는 제외합니다.
+  if (step <= 3) saveDraft();
 }
 
 // ----- 9주차: 단어장 이름 입력 경험 -----
@@ -274,13 +277,18 @@ document.querySelector("#studyBack2").addEventListener("click", function () {
   showStudyStep(1);
 });
 
-document.querySelector("#studyNext2").addEventListener("click", function () {
+// 13주차: 복구할 때도 같은 요약을 다시 만들 수 있도록 함수로 분리했습니다.
+function updateStudySummary() {
   const reminderText = studyReminderOption.checked
     ? ` · 알림 ${studyReminderTimeLabel()} 받기`
     : "";
 
   studySummary.textContent =
     `${studyName.value.trim()} · ${studyDate.value} 시작 · 하루 ${studyCount.value}개${reminderText}`;
+}
+
+document.querySelector("#studyNext2").addEventListener("click", function () {
+  updateStudySummary();
   showStudyStep(3);
 });
 
@@ -295,6 +303,7 @@ const forceStudySaveFailure = new URLSearchParams(location.search).has("list-err
 function setStudySubmitState(loading, message) {
   studyForm.setAttribute("aria-busy", String(loading));
   studyComplete.disabled = loading;
+  draftDiscard.disabled = loading;
   studyComplete.textContent = loading ? "저장하는 중…" : "학습 시작하기";
   studySubmitStatus.textContent = message;
 }
@@ -313,6 +322,13 @@ async function persistStudyEntry(entry) {
   }
 
   addMyList(entry);
+
+  // 13주차: 브라우저에 저장하지 못하면 방금 넣은 항목을 되돌리고 실패로 처리합니다.
+  if (!saveMyLists()) {
+    myLists.pop();
+    renderMyLists();
+    throw new Error("목록 저장 실패");
+  }
 }
 
 // 1·2단계에서 Enter를 눌러도 같은 다음 단계 검사가 실행되도록 submit을 가로챕니다.
@@ -352,6 +368,7 @@ studyForm.addEventListener("submit", async function (event) {
 
   try {
     await persistStudyEntry(entry);
+    clearDraft();
     setStudySubmitState(false, "단어장을 저장했습니다.");
     document.querySelector("#completeMessage").textContent =
       `'${entry.name}' 단어장이 만들어졌습니다. 내 단어장 목록에서 다시 열어볼 수 있습니다.`;
@@ -365,6 +382,7 @@ studyForm.addEventListener("submit", async function (event) {
 });
 
 document.querySelector("#studyRestart").addEventListener("click", function () {
+  clearDraft();
   studyForm.reset();
   syncStudyReminderFields();
 
@@ -376,6 +394,132 @@ document.querySelector("#studyRestart").addEventListener("click", function () {
   showStudyStep(1);
   studyName.focus();
 });
+
+// ----- 13주차: 작성 중인 값과 1~3단계 위치를 현재 탭에 임시 보관·복구 -----
+// 완료된 단어장 목록(localStorage)과 달리, 작성 중인 초안은 현재 탭의 sessionStorage에만 둡니다.
+const draftKey = "vocab-study-draft-v1";
+const draftStatus = document.querySelector("#draftStatus");
+const draftDiscard = document.querySelector("#draftDiscard");
+const reminderTimes = ["아침", "오후", "저녁"];
+
+function getDraftValues() {
+  return {
+    name: studyName.value,
+    date: studyDate.value,
+    count: studyCount.value,
+    reminder: studyReminderOption.checked,
+    reminderTime: studyReminderTimeLabel(),
+    step: currentStep
+  };
+}
+
+// 빈 기본 양식은 보관하지 않습니다. 그래야 다음 방문에 복구할 내용이 있는 것처럼 보이지 않습니다.
+function hasDraftInput(draft) {
+  return Boolean(draft.name || draft.date || draft.count !== "5" || draft.reminder);
+}
+
+function saveDraft() {
+  const draft = getDraftValues();
+  if (!hasDraftInput(draft)) {
+    clearDraft();
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    const savedMessage = "작성 내용을 임시 보관했어요.";
+    if (draftStatus.textContent !== savedMessage) {
+      draftStatus.textContent = savedMessage;
+    }
+  } catch {
+    draftStatus.textContent =
+      "작성 내용을 임시 보관하지 못했어요. 새로고침하면 작성 내용이 사라질 수 있어요.";
+  }
+}
+
+// input은 글자 입력, change는 선택 상자·체크박스·라디오 변경 때 일어납니다.
+studyForm.addEventListener("input", saveDraft);
+studyForm.addEventListener("change", saveDraft);
+
+// 저장소가 비었거나 값이 손상됐으면 null을 돌려 빈 첫 단계에서 시작합니다.
+function readDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey));
+    if (!draft || typeof draft.name !== "string") {
+      return null;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+function restoreDraft() {
+  const draft = readDraft();
+  if (!draft) return;
+
+  // 학습 흐름은 동의 후에만 열리므로, 초안이 있으면 동의 상태와 흐름 영역도 함께 되돌립니다.
+  agreeCheck.checked = true;
+  handleAgreeChange();
+  studyFlow.hidden = false;
+
+  // 자바스크립트로 value를 바꾸면 input 이벤트가 일어나지 않으므로 글자 수·도움말을 직접 갱신합니다.
+  studyName.value = draft.name.slice(0, 20);
+  updateStudyNameExperience();
+  studyDate.value = /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : "";
+
+  // 화면에서 허용한 값만 사용하고, 다른 값이면 기본값으로 맞춥니다.
+  studyCount.value = ["5", "10", "20"].includes(draft.count) ? draft.count : "5";
+  reviewHelp.hidden = Number(studyCount.value) < 10;
+
+  studyReminderOption.checked = draft.reminder === true;
+  const time = reminderTimes.includes(draft.reminderTime) ? draft.reminderTime : "오후";
+  studyReminderTimeInputs.forEach(function (input) {
+    input.checked = input.value === time;
+  });
+  syncStudyReminderFields();
+
+  // 이름(2자 이상)과 시작일이 있어야 1단계를 통과할 수 있으므로, 조건이 맞지 않으면 1단계로 돌아갑니다.
+  const validStep = Number.isInteger(draft.step) && draft.step >= 1 && draft.step <= 3;
+  const canPassStep1 = studyName.value.trim().length >= 2 && Boolean(studyDate.value);
+  const step = validStep && canPassStep1 ? draft.step : 1;
+
+  if (step === 3) updateStudySummary();
+  showStudyStep(step);
+
+  // showStudyStep이 초안을 다시 보관하므로, 복구 안내는 그다음에 적습니다.
+  draftStatus.textContent = `작성 내용을 불러왔어요. ${step}단계부터 이어서 작성하세요.`;
+  draftDiscard.hidden = false;
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(draftKey);
+  } catch {
+    // 저장소를 쓸 수 없는 경우에도 화면 정리는 계속합니다.
+  }
+  draftDiscard.hidden = true;
+  draftStatus.textContent = "";
+}
+
+draftDiscard.addEventListener("click", function () {
+  // 저장하는 중에는 양식을 비우지 않습니다.
+  if (studyForm.getAttribute("aria-busy") === "true") return;
+
+  clearDraft();
+  studyForm.reset();
+  syncStudyReminderFields();
+  reviewHelp.hidden = true;
+  studySummary.textContent = "";
+  clearStudyError();
+  setStudySubmitState(false, "");
+
+  showStudyStep(1);
+  draftStatus.textContent = "처음부터 입력할 수 있어요.";
+  studyName.focus();
+});
+
+restoreDraft();
 
 // ----- 중간고사: 내 단어장 목록 -----
 // 7주차 흐름의 끝(학습 시작하기)에 연결됩니다. 완료할 때마다 목록에
@@ -389,8 +533,34 @@ const myListsContainer = document.querySelector("#myListsContainer");
 const myListDetail = document.querySelector("#myListDetail");
 const myListDetailText = document.querySelector("#myListDetailText");
 
-let myLists = [];
-let nextListId = 1;
+// 13주차: 완료된 단어장은 새로고침 뒤에도 남도록 localStorage에 보관합니다.
+const myListsKey = "vocab-my-lists-v1";
+
+function loadMyLists() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(myListsKey));
+    if (!Array.isArray(saved)) return [];
+    return saved.filter(function (list) {
+      return list && Number.isInteger(list.id) && typeof list.name === "string";
+    });
+  } catch {
+    return [];
+  }
+}
+
+function saveMyLists() {
+  try {
+    localStorage.setItem(myListsKey, JSON.stringify(myLists));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let myLists = loadMyLists();
+let nextListId = myLists.reduce(function (max, list) {
+  return Math.max(max, list.id);
+}, 0) + 1;
 let openDetailId = null;
 
 // ----- 10주차: 알림 설정 여부로 목록 범위 좁히기 -----
@@ -530,6 +700,7 @@ myListsContainer.addEventListener("click", function (event) {
   // ----- 12주차: 완료 여부를 반대로 바꾸고 같은 카드의 버튼으로 초점을 유지 -----
   if (button.dataset.action === "toggle") {
     list.completed = !list.completed;
+    saveMyLists();
     renderMyLists();
 
     const refreshedItem = myListsContainer.querySelector(`.my-list-item[data-id="${id}"]`);
@@ -549,6 +720,7 @@ myListsContainer.addEventListener("click", function (event) {
     myLists = myLists.filter(function (entry) {
       return entry.id !== id;
     });
+    saveMyLists();
     renderMyLists();
 
     // 삭제한 단어장을 상세 화면으로 보고 있었다면 상세 화면도 닫습니다.
@@ -590,6 +762,9 @@ myListFilterButtons.forEach(function (button) {
       : `${filterName} 단어장이 없습니다. 다른 조건을 선택해 보세요.`;
   });
 });
+
+// 13주차: 저장해 둔 목록으로 첫 화면을 그립니다.
+renderMyLists();
 
 // ----- 11주차: 결과가 없을 때 전체 보기로 돌아가기 -----
 myListsEmptyAction.addEventListener("click", function (event) {
