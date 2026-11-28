@@ -400,6 +400,7 @@ document.querySelector("#studyRestart").addEventListener("click", function () {
 const draftKey = "vocab-study-draft-v1";
 const draftStatus = document.querySelector("#draftStatus");
 const draftDiscard = document.querySelector("#draftDiscard");
+const draftDiscardHelp = document.querySelector("#draftDiscardHelp");
 const reminderTimes = ["아침", "오후", "저녁"];
 
 function getDraftValues() {
@@ -490,6 +491,7 @@ function restoreDraft() {
   // showStudyStep이 초안을 다시 보관하므로, 복구 안내는 그다음에 적습니다.
   draftStatus.textContent = `작성 내용을 불러왔어요. ${step}단계부터 이어서 작성하세요.`;
   draftDiscard.hidden = false;
+  draftDiscardHelp.hidden = false;
 }
 
 function clearDraft() {
@@ -499,6 +501,7 @@ function clearDraft() {
     // 저장소를 쓸 수 없는 경우에도 화면 정리는 계속합니다.
   }
   draftDiscard.hidden = true;
+  draftDiscardHelp.hidden = true;
   draftStatus.textContent = "";
 }
 

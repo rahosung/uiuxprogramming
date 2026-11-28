@@ -462,7 +462,14 @@ body.dark .my-list-filter.is-active {
 
 .draft-notice p { margin: 0; }
 
-.draft-notice:has(p:empty) {
+/* 13주차 2차 수정(E1): 버튼 설명은 상태 문장 아래에 작게 둡니다. */
+.draft-notice .draft-help {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.draft-notice:has(#draftStatus:empty) {
   margin-top: 0;
   padding: 0;
   border: 0;

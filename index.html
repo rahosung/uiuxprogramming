@@ -148,8 +148,16 @@
 
       <!-- 13주차: 작성 중 새로고침해도 이어서 쓸 수 있도록 임시 보관 상태를 알립니다. -->
       <div class="draft-notice">
-        <p id="draftStatus" role="status" aria-live="polite"></p>
-        <button id="draftDiscard" class="secondary-button" type="button" hidden>
+        <div class="draft-notice-text">
+          <p id="draftStatus" role="status" aria-live="polite"></p>
+          <!-- 13주차 2차 수정(E1): 버튼을 누르면 무엇이 지워지고 무엇이 남는지 미리 알립니다. -->
+          <p id="draftDiscardHelp" class="draft-help" hidden>
+            ‘처음부터 입력하기’를 누르면 작성 중인 내용만 지우고 1단계부터 다시 씁니다.
+            이미 저장한 단어장은 그대로 남아요.
+          </p>
+        </div>
+        <button id="draftDiscard" class="secondary-button" type="button"
+          aria-describedby="draftDiscardHelp" hidden>
           처음부터 입력하기
         </button>
       </div>
