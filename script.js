@@ -369,9 +369,10 @@ studyForm.addEventListener("submit", async function (event) {
   try {
     await persistStudyEntry(entry);
     clearDraft();
+    selectMyListFilter("all");
     setStudySubmitState(false, "단어장을 저장했습니다.");
     document.querySelector("#completeMessage").textContent =
-      `'${entry.name}' 단어장이 만들어졌습니다. 내 단어장 목록에서 다시 열어볼 수 있습니다.`;
+      `'${entry.name}' 단어장이 만들어졌습니다. 오늘 외울 단어 ${entry.count}개를 바로 확인해 보세요.`;
     showStudyStep(4);
   } catch {
     setStudySubmitState(
@@ -545,6 +546,12 @@ function loadMyLists() {
     if (!Array.isArray(saved)) return [];
     return saved.filter(function (list) {
       return list && Number.isInteger(list.id) && typeof list.name === "string";
+    }).map(function (list) {
+      // 14주차: 외운 단어 기록이 없거나 손상됐으면 빈 목록으로 시작합니다.
+      const learned = Array.isArray(list.learned)
+        ? list.learned.filter(function (word) { return typeof word === "string"; })
+        : [];
+      return { ...list, learned: learned };
     });
   } catch {
     return [];
@@ -669,6 +676,7 @@ function addMyList(entry) {
     count: entry.count,
     reminder: entry.reminder || "",
     completed: false,
+    learned: [],
     createdAt: new Date().toISOString()
   });
   nextListId += 1;
@@ -690,13 +698,7 @@ myListsContainer.addEventListener("click", function (event) {
   });
 
   if (button.dataset.action === "open") {
-    const reminderText = list.reminder ? ` · 알림 ${list.reminder} 받기` : "";
-    const stateText = list.completed ? "완료" : "학습 중";
-
-    openDetailId = id;
-    myListDetailText.textContent =
-      `${list.name} · ${list.date} 시작 · 하루 ${list.count}개${reminderText} · ${stateText}`;
-    myListDetail.hidden = false;
+    openMyListDetail(id);
     return;
   }
 
@@ -705,6 +707,7 @@ myListsContainer.addEventListener("click", function (event) {
     list.completed = !list.completed;
     saveMyLists();
     renderMyLists();
+    if (openDetailId === id) renderMyListDetail(list);
 
     const refreshedItem = myListsContainer.querySelector(`.my-list-item[data-id="${id}"]`);
     const refreshedToggle = refreshedItem
@@ -728,8 +731,7 @@ myListsContainer.addEventListener("click", function (event) {
 
     // 삭제한 단어장을 상세 화면으로 보고 있었다면 상세 화면도 닫습니다.
     if (openDetailId === id) {
-      myListDetail.hidden = true;
-      openDetailId = null;
+      closeMyListDetail();
     }
 
     // 삭제 후에도 초점을 잃지 않도록, 같은 자리의 다음 항목이나 선택된 필터로 옮겨 줍니다.
@@ -741,9 +743,311 @@ myListsContainer.addEventListener("click", function (event) {
   }
 });
 
-document.querySelector("#myListDetailClose").addEventListener("click", function () {
-  myListDetail.hidden = true;
+document.querySelector("#myListDetailClose").addEventListener("click", closeMyListDetail);
+
+// ----- 14주차(E2): 열기를 누르면 오늘 외울 단어와 알림 상태를 보여 줍니다 -----
+// 13주차 1차 테스트에서 P01이 "열기를 눌러도 다음 동작이 없다"고 답해,
+// 단어장을 만든 뒤 실제로 외울 단어가 보이도록 했습니다.
+const myListDetailTitle = document.querySelector("#myListDetailTitle");
+const myListReminderText = document.querySelector("#myListReminderText");
+const myListProgress = document.querySelector("#myListProgress");
+const myListWords = document.querySelector("#myListWords");
+
+const wordBank = [
+  ["achieve", "달성하다"], ["available", "이용할 수 있는"], ["benefit", "이익, 혜택"],
+  ["budget", "예산"], ["candidate", "후보자"], ["confirm", "확인하다"],
+  ["contract", "계약(서)"], ["deadline", "마감 기한"], ["deliver", "배달하다"],
+  ["department", "부서"], ["efficient", "효율적인"], ["employee", "직원"],
+  ["estimate", "견적, 추정하다"], ["expand", "확장하다"], ["facility", "시설"],
+  ["improve", "개선하다"], ["include", "포함하다"], ["invoice", "청구서"],
+  ["maintain", "유지하다"], ["manage", "관리하다"], ["negotiate", "협상하다"],
+  ["notice", "공지, 알아차리다"], ["opportunity", "기회"], ["participate", "참가하다"],
+  ["policy", "정책"], ["prefer", "선호하다"], ["prepare", "준비하다"],
+  ["purchase", "구매하다"], ["quality", "품질"], ["receipt", "영수증"],
+  ["recommend", "추천하다"], ["reduce", "줄이다"], ["require", "요구하다"],
+  ["refund", "환불하다"], ["reserve", "예약하다"], ["schedule", "일정"],
+  ["submit", "제출하다"], ["supply", "공급하다"], ["survey", "설문 조사"],
+  ["update", "갱신하다"]
+];
+
+// 단어장마다 시작 위치를 다르게 잡아, 하루 학습량만큼 단어를 고릅니다.
+function getListWords(list) {
+  const count = Math.min(Number(list.count) || 5, wordBank.length);
+  const start = ((list.id - 1) * count) % wordBank.length;
+  return Array.from({ length: count }, function (_, index) {
+    return wordBank[(start + index) % wordBank.length];
+  });
+}
+
+function renderMyListProgress(list) {
+  const total = getListWords(list).length;
+  const learnedCount = list.learned.length;
+  myListProgress.textContent = learnedCount >= total
+    ? `오늘 단어 ${total}개를 모두 외웠어요. 목록에서 '학습 완료로 표시'를 눌러 마무리하세요.`
+    : `오늘 외운 단어 ${learnedCount} / ${total}개 · 외운 단어에 체크하세요.`;
+}
+
+function renderMyListDetail(list) {
+  const stateText = list.completed ? "완료" : "학습 중";
+  myListDetailTitle.textContent = list.name;
+  myListDetailText.textContent = `${list.date} 시작 · 하루 ${list.count}개 · ${stateText}`;
+
+  // 실제 알림 발송은 아직 없으므로, 설정한 내용과 오늘 남은 양만 알립니다.
+  const remaining = getListWords(list).length - list.learned.length;
+  myListReminderText.textContent = list.reminder
+    ? `복습 알림 설정됨: 매일 ${list.reminder} · 오늘 남은 단어 ${remaining}개`
+    : "복습 알림 없음 · 알림은 새 단어장을 만들 때 '복습 알림도 함께 받을게요'에서 정할 수 있어요.";
+
+  myListWords.innerHTML = "";
+  getListWords(list).forEach(function (pair) {
+    const item = document.createElement("li");
+    const learned = list.learned.includes(pair[0]);
+    item.className = learned ? "word-card is-learned" : "word-card";
+
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = pair[0];
+    checkbox.checked = learned;
+
+    const english = document.createElement("span");
+    english.className = "word-en";
+    english.lang = "en";
+    english.textContent = pair[0];
+
+    // 발음기호는 사전 API에서 받아 오면 채웁니다.
+    const phonetic = document.createElement("span");
+    phonetic.className = "word-phonetic";
+    phonetic.lang = "en";
+
+    const korean = document.createElement("span");
+    korean.className = "word-ko";
+    korean.textContent = pair[1];
+
+    const dictKorean = document.createElement("span");
+    dictKorean.className = "word-dict-ko";
+
+    const definition = document.createElement("span");
+    definition.className = "word-def";
+    definition.lang = "en";
+
+    const mark = document.createElement("span");
+    mark.className = "word-mark";
+    mark.textContent = "외웠어요";
+
+    item.dataset.word = pair[0];
+    // 영어 단어와 발음기호를 한 줄로 묶어, 좁은 카드에서는 발음기호가 다음 줄로 내려가게 합니다.
+    const head = document.createElement("span");
+    head.className = "word-head";
+    head.append(english, phonetic);
+
+    label.append(checkbox, head, korean, dictKorean, definition, mark);
+    item.append(label);
+    myListWords.append(item);
+  });
+
+  renderMyListProgress(list);
+  fillDictionary(list);
+}
+
+// 모달을 닫으면 열었던 버튼으로 초점을 돌려줍니다.
+let detailOpener = null;
+
+function openMyListDetail(id) {
+  const list = myLists.find(function (entry) {
+    return entry.id === id;
+  });
+  if (!list) return;
+
+  detailOpener = document.activeElement;
+  openDetailId = id;
+  renderMyListDetail(list);
+  if (!myListDetail.open) myListDetail.showModal();
+  // 키보드·화면 낭독기 사용자도 열린 모달의 제목부터 읽도록 초점을 둡니다.
+  myListDetailTitle.focus();
+}
+
+function closeMyListDetail() {
+  if (myListDetail.open) myListDetail.close();
+}
+
+// Esc·닫기 버튼·바깥 클릭 모두 close 이벤트로 모아 정리합니다.
+myListDetail.addEventListener("close", function () {
   openDetailId = null;
+  const fallback = document.querySelector('.my-list-filter[aria-pressed="true"]');
+  (detailOpener && detailOpener.isConnected ? detailOpener : fallback)?.focus();
+  detailOpener = null;
+});
+
+// 모달 바깥(어두운 배경)을 누르면 닫습니다. 배경 클릭은 dialog 자신이 target이 됩니다.
+myListDetail.addEventListener("click", function (event) {
+  if (event.target === myListDetail) closeMyListDetail();
+});
+
+// ----- 14주차: 무료 사전 API로 한국어 뜻·발음·영어 뜻 불러오기 -----
+// 한국어 뜻: MyMemory 번역 API(키 없음, 하루 약 5,000자). 발음·영어 뜻: Free Dictionary API.
+// 번역 결과는 "베네피트"처럼 품질이 고르지 않아, 기본 뜻(wordBank)은 그대로 두고
+// 사전 후보를 "사전" 참고 뜻으로 덧붙입니다. 실패하면 기본 뜻만 보이고, 받은 결과는 저장해 다시 부르지 않습니다.
+// 주소에 ?dict-error=1을 붙이면 사전 연결 실패를 테스트할 수 있습니다.
+const myListDictStatus = document.querySelector("#myListDictStatus");
+const dictCacheKey = "vocab-dict-cache-v2";
+const forceDictFailure = new URLSearchParams(location.search).has("dict-error");
+
+function loadDictCache() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(dictCacheKey));
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+let dictCache = loadDictCache();
+
+function saveDictCache() {
+  try {
+    localStorage.setItem(dictCacheKey, JSON.stringify(dictCache));
+  } catch {
+    // 저장하지 못해도 화면에는 이미 받은 뜻을 보여 줍니다.
+  }
+}
+
+async function fetchJson(url) {
+  if (forceDictFailure) throw new Error("수업용 사전 연결 실패");
+  const controller = new AbortController();
+  const timer = window.setTimeout(function () { controller.abort(); }, 6000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error("사전 응답 오류");
+    return await response.json();
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function fetchKorean(word) {
+  const data = await fetchJson(
+    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en%7Cko`
+  );
+  const candidates = [data && data.responseData ? data.responseData.translatedText : ""]
+    .concat((data && data.matches || []).map(function (match) { return match.translation; }));
+  // 한도를 넘으면 영어 경고 문장이 오므로, 한글로 된 짧은 후보만 중복 없이 최대 3개 고릅니다.
+  const meanings = [];
+  candidates.forEach(function (text) {
+    const clean = String(text || "").replace(/[,.;:!?]+$/, "").trim();
+    const isSentence = /(시오|니다|[게세어아해죠]요)$/.test(clean);
+    if (/^[가-힣\s()/]+$/.test(clean) && clean.length <= 12 && !isSentence
+      && !meanings.includes(clean) && meanings.length < 3) {
+      meanings.push(clean);
+    }
+  });
+  if (meanings.length === 0) throw new Error("한국어 뜻 없음");
+  return meanings;
+}
+
+async function fetchEnglish(word) {
+  const data = await fetchJson(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
+  const entry = Array.isArray(data) ? data[0] : null;
+  if (!entry) throw new Error("영어 뜻 없음");
+  const meaning = entry.meanings && entry.meanings[0];
+  const phonetic = entry.phonetic
+    || (entry.phonetics || []).map(function (item) { return item.text; }).find(Boolean)
+    || "";
+  return {
+    phonetic: phonetic,
+    pos: meaning ? meaning.partOfSpeech : "",
+    def: meaning && meaning.definitions[0] ? meaning.definitions[0].definition : ""
+  };
+}
+
+async function lookupWord(word) {
+  const cached = dictCache[word];
+  if (cached && cached.ko && cached.en) return cached;
+
+  const results = await Promise.allSettled([
+    cached && cached.ko ? Promise.resolve(cached.ko) : fetchKorean(word),
+    cached && cached.en ? Promise.resolve(cached.en) : fetchEnglish(word)
+  ]);
+  const entry = {
+    ko: results[0].status === "fulfilled" ? results[0].value : "",
+    en: results[1].status === "fulfilled" ? results[1].value : null
+  };
+  if (entry.ko || entry.en) {
+    dictCache[word] = entry;
+    saveDictCache();
+  }
+  return entry;
+}
+
+function applyDictionary(word, entry) {
+  const card = myListWords.querySelector(`.word-card[data-word="${word}"]`);
+  if (!card) return;
+  if (entry.ko) card.querySelector(".word-dict-ko").textContent = `사전: ${entry.ko.join(" · ")}`;
+  if (entry.en) {
+    card.querySelector(".word-phonetic").textContent = entry.en.phonetic;
+    const def = entry.en.def.length > 90 ? entry.en.def.slice(0, 87) + "…" : entry.en.def;
+    card.querySelector(".word-def").textContent = entry.en.pos ? `${entry.en.pos} · ${def}` : def;
+  }
+}
+
+async function fillDictionary(list) {
+  const listId = list.id;
+  const words = getListWords(list).map(function (pair) { return pair[0]; });
+  myListDictStatus.textContent = "사전에서 한국어 뜻과 발음을 불러오는 중이에요…";
+
+  const entries = await Promise.all(words.map(function (word) {
+    return lookupWord(word).then(function (entry) {
+      // 불러오는 사이 다른 단어장을 열었다면 화면을 바꾸지 않습니다.
+      if (openDetailId === listId) applyDictionary(word, entry);
+      return entry;
+    });
+  }));
+
+  if (openDetailId !== listId) return;
+  const koCount = entries.filter(function (entry) { return entry.ko; }).length;
+  myListDictStatus.textContent = koCount === words.length
+    ? "굵은 뜻은 단어장 기본 뜻, '사전'은 MyMemory 번역 사전 후보, 발음·영어 뜻은 Free Dictionary API예요."
+    : koCount === 0
+      ? "사전에 연결하지 못해 기본 뜻을 보여 드려요. 잠시 뒤 다시 열면 다시 불러옵니다."
+      : `일부 단어(${words.length - koCount}개)는 사전에 연결하지 못해 기본 뜻을 보여 드려요.`;
+}
+
+myListWords.addEventListener("change", function (event) {
+  const list = myLists.find(function (entry) {
+    return entry.id === openDetailId;
+  });
+  if (!list || event.target.type !== "checkbox") return;
+
+  const word = event.target.value;
+  list.learned = event.target.checked
+    ? list.learned.concat(word)
+    : list.learned.filter(function (item) { return item !== word; });
+  saveMyLists();
+
+  event.target.closest(".word-card").classList.toggle("is-learned", event.target.checked);
+  renderMyListProgress(list);
+  const remaining = getListWords(list).length - list.learned.length;
+  if (list.reminder) {
+    myListReminderText.textContent = `복습 알림 설정됨: 매일 ${list.reminder} · 오늘 남은 단어 ${remaining}개`;
+  }
+});
+
+// 14주차 수업 예제(05·06) 적용: 저장 뒤 필터 때문에 새 단어장이 가려지지 않도록 '전체'를 고릅니다.
+function selectMyListFilter(filter) {
+  currentListFilter = filter;
+  myListFilterButtons.forEach(function (button) {
+    const selected = button.dataset.filter === filter;
+    button.classList.toggle("is-active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  renderMyLists();
+}
+
+document.querySelector("#studyOpenList").addEventListener("click", function () {
+  const newest = myLists[myLists.length - 1];
+  if (!newest) return;
+  selectMyListFilter("all");
+  openMyListDetail(newest.id);
 });
 
 myListFilterButtons.forEach(function (button) {

@@ -251,6 +251,8 @@
         <h3>학습을 시작했습니다</h3>
         <p id="completeMessage">오늘의 단어장이 만들어졌습니다. 알림 시간에 맞춰 복습해 보세요.</p>
 
+        <!-- 14주차(E2): 만든 뒤 바로 오늘 외울 단어로 이어지도록 다음 행동을 제공합니다. -->
+        <button id="studyOpenList" class="primary-button" type="button">오늘 외울 단어 보기</button>
         <button id="studyRestart" class="secondary-button" type="button">다시 만들기</button>
       </section>
     </section>
@@ -273,12 +275,20 @@
 
       <ul id="myListsContainer" class="my-list" hidden></ul>
 
-      <div id="myListDetail" class="panel" hidden>
-        <h3>단어장 상세</h3>
+      <!-- 14주차(E2): 열기를 누르면 하루 학습량만큼 단어를 모달로 보여 주고 알림 상태를 알립니다.
+           <dialog>의 showModal()을 쓰면 Esc로 닫기와 뒤 화면 조작 막기를 브라우저가 처리합니다. -->
+      <dialog id="myListDetail" class="word-dialog" aria-labelledby="myListDetailTitle">
+        <div class="word-dialog-head">
+          <h3 id="myListDetailTitle" tabindex="-1">단어장 상세</h3>
+          <button id="myListDetailClose" class="secondary-button" type="button"
+            aria-label="단어장 상세 닫기">닫기</button>
+        </div>
         <p id="myListDetailText"></p>
-        <button id="myListDetailClose" class="secondary-button" type="button"
-          aria-label="단어장 상세 닫기">닫기</button>
-      </div>
+        <p id="myListReminderText" class="my-list-reminder"></p>
+        <p id="myListProgress" class="my-list-progress" role="status" aria-live="polite"></p>
+        <p id="myListDictStatus" class="dict-status" aria-live="polite"></p>
+        <ul id="myListWords" class="word-list" aria-label="오늘 외울 단어"></ul>
+      </dialog>
     </section>
 
     <section id="notify" class="content-section settings-panel">

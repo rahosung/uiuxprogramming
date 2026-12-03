@@ -848,8 +848,47 @@ body.dark .my-list-filter.is-active {
   }
 }
 
-#myListDetail {
-  margin-top: 16px;
+/* ----- 14주차(E2): 단어장 상세 모달 ----- */
+.word-dialog {
+  width: min(760px, calc(100% - 32px));
+  max-height: min(86vh, 900px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background-color: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(20, 18, 50, 0.28);
+  overflow-y: auto;
+}
+
+.word-dialog::backdrop {
+  background-color: rgba(20, 18, 50, 0.55);
+}
+
+.word-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.word-dialog-head h3 {
+  margin: 0;
+}
+
+.word-dialog .dict-status {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+  .word-dialog {
+    width: calc(100% - 16px);
+    max-height: 92vh;
+    padding: 18px 16px;
+  }
 }
 
 #myListDetailText {
@@ -858,6 +897,128 @@ body.dark .my-list-filter.is-active {
   border-radius: 10px;
   background-color: #f4f3ff;
   font-weight: 700;
+}
+
+/* ----- 14주차(E2): 상세 안의 오늘 외울 단어 카드 ----- */
+#myListDetailTitle:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+#myListDetail .my-list-reminder {
+  margin: 0 0 8px;
+}
+
+#myListDetail .my-list-progress {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.word-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.word-card label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "check en mark"
+    "check ko mark"
+    "check dict dict"
+    "check def def";
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.word-card input {
+  grid-area: check;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--blue);
+}
+
+.word-card input:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.word-head {
+  grid-area: en;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.word-en {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* 발음기호는 영어 단어 옆에 붙이고, 자리가 모자라면 다음 줄로 내려갑니다. */
+.word-phonetic {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.word-phonetic:empty,
+.word-dict-ko:empty,
+.word-def:empty {
+  display: none;
+}
+
+.word-dict-ko {
+  grid-area: dict;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.word-def {
+  grid-area: def;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.word-ko {
+  grid-area: ko;
+  color: var(--ink);
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+/* 외운 단어는 색만이 아니라 '외웠어요' 글자로도 표시합니다. */
+.word-mark {
+  grid-area: mark;
+  visibility: hidden;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--lavender);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.word-card.is-learned label {
+  border-color: var(--blue);
+}
+
+.word-card.is-learned .word-mark {
+  visibility: visible;
 }
 
 /* ----- 10주차: 내 단어장 상태 필터 ----- */
