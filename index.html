@@ -285,6 +285,11 @@
         </div>
         <p id="myListDetailText"></p>
         <p id="myListReminderText" class="my-list-reminder"></p>
+        <!-- 기말: 알림을 설정한 단어장은 탭이 열려 있을 때 브라우저 알림으로 복습 시간을 알려 줍니다. -->
+        <div id="myListNotify" class="notify-row" hidden>
+          <p id="myListNotifyText" class="notify-text" aria-live="polite"></p>
+          <button id="myListNotifyButton" class="secondary-button" type="button">브라우저 알림 켜기</button>
+        </div>
         <p id="myListProgress" class="my-list-progress" role="status" aria-live="polite"></p>
         <p id="myListDictStatus" class="dict-status" aria-live="polite"></p>
         <ul id="myListWords" class="word-list" aria-label="오늘 외울 단어"></ul>

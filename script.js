@@ -792,11 +792,7 @@ function renderMyListDetail(list) {
   myListDetailTitle.textContent = list.name;
   myListDetailText.textContent = `${list.date} 시작 · 하루 ${list.count}개 · ${stateText}`;
 
-  // 실제 알림 발송은 아직 없으므로, 설정한 내용과 오늘 남은 양만 알립니다.
-  const remaining = getListWords(list).length - list.learned.length;
-  myListReminderText.textContent = list.reminder
-    ? `복습 알림 설정됨: 매일 ${list.reminder} · 오늘 남은 단어 ${remaining}개`
-    : "복습 알림 없음 · 알림은 새 단어장을 만들 때 '복습 알림도 함께 받을게요'에서 정할 수 있어요.";
+  renderMyListReminder(list);
 
   myListWords.innerHTML = "";
   getListWords(list).forEach(function (pair) {
@@ -859,7 +855,8 @@ function openMyListDetail(id) {
   });
   if (!list) return;
 
-  detailOpener = document.activeElement;
+  // 이미 열린 창에서 다른 단어장으로 바꿀 때는 처음 연 버튼을 그대로 기억합니다.
+  if (!myListDetail.open) detailOpener = document.activeElement;
   openDetailId = id;
   renderMyListDetail(list);
   if (!myListDetail.open) myListDetail.showModal();
@@ -873,6 +870,8 @@ function closeMyListDetail() {
 
 // Esc·닫기 버튼·바깥 클릭 모두 close 이벤트로 모아 정리합니다.
 myListDetail.addEventListener("close", function () {
+  // 닫히자마자 알림을 눌러 다시 열었다면, 늦게 도착한 close 이벤트가 새 상태를 지우지 않게 합니다.
+  if (myListDetail.open) return;
   openDetailId = null;
   const fallback = document.querySelector('.my-list-filter[aria-pressed="true"]');
   (detailOpener && detailOpener.isConnected ? detailOpener : fallback)?.focus();
@@ -883,6 +882,142 @@ myListDetail.addEventListener("close", function () {
 myListDetail.addEventListener("click", function (event) {
   if (event.target === myListDetail) closeMyListDetail();
 });
+
+// ----- 기말: 탭이 열려 있을 때 복습 시간을 브라우저 알림으로 알려 주기 -----
+// 14주차까지는 알림 시간대를 정해도 화면에 상태만 보였습니다.
+// 서버가 없어 탭을 닫으면 보낼 수 없으므로, 열려 있는 동안만 30초마다 시간을 확인합니다.
+// 주소에 ?notify-now=1을 붙이면 시간대와 상관없이 바로 알림 조건을 확인할 수 있습니다.
+const myListNotify = document.querySelector("#myListNotify");
+const myListNotifyText = document.querySelector("#myListNotifyText");
+const myListNotifyButton = document.querySelector("#myListNotifyButton");
+const notifiedKey = "vocab-notified-v1";
+const forceNotifyNow = new URLSearchParams(location.search).has("notify-now");
+const reminderHours = { 아침: 8, 오후: 14, 저녁: 20 };
+const reminderClock = { 아침: "아침 8시", 오후: "오후 2시", 저녁: "저녁 8시" };
+const notifySupported = "Notification" in window;
+
+function todayText() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+function remainingWords(list) {
+  return Math.max(getListWords(list).length - list.learned.length, 0);
+}
+
+function renderMyListReminder(list) {
+  if (!list.reminder) {
+    myListReminderText.textContent = "복습 알림 없음 · 알림은 새 단어장을 만들 때 '복습 알림도 함께 받을게요'에서 정할 수 있어요.";
+    myListNotify.hidden = true;
+    return;
+  }
+
+  const clock = reminderClock[list.reminder];
+  myListReminderText.textContent =
+    `복습 알림 설정됨: 매일 ${clock} · 오늘 남은 단어 ${remainingWords(list)}개`;
+  myListNotify.hidden = false;
+  myListNotifyButton.hidden = false;
+
+  if (!notifySupported) {
+    myListNotifyText.textContent = "이 브라우저는 알림을 지원하지 않아요. 화면의 남은 단어 수로 확인해 주세요.";
+    myListNotifyButton.hidden = true;
+  } else if (Notification.permission === "granted") {
+    myListNotifyText.textContent = `브라우저 알림 켜짐 · 이 탭이 열려 있으면 매일 ${clock}에 알려 드려요.`;
+    myListNotifyButton.textContent = "테스트 알림 보내기";
+  } else if (Notification.permission === "denied") {
+    myListNotifyText.textContent = "브라우저에서 알림이 차단돼 있어요. 주소창 왼쪽 아이콘을 눌러 알림을 '허용'으로 바꿔 주세요.";
+    myListNotifyButton.hidden = true;
+  } else {
+    myListNotifyText.textContent = "알림을 받으려면 브라우저 알림을 켜 주세요. 탭이 열려 있을 때만 알려 드려요.";
+    myListNotifyButton.textContent = "브라우저 알림 켜기";
+  }
+}
+
+function sendReminder(list) {
+  try {
+    const notification = new Notification(`단어장 복습 시간이에요 · ${list.name}`, {
+      body: `오늘 외울 단어 ${remainingWords(list)}개가 남았어요. 눌러서 바로 확인해 보세요.`,
+      icon: "assets/images/favicon.svg",
+      tag: `vocab-list-${list.id}`
+    });
+    // 알림을 누르면 이 탭으로 돌아와 그 단어장을 엽니다.
+    notification.addEventListener("click", function () {
+      window.focus();
+      openMyListDetail(list.id);
+      notification.close();
+    });
+    return true;
+  } catch {
+    // 휴대폰 Chrome처럼 페이지에서 바로 알림을 만들 수 없는 브라우저도 있습니다.
+    return false;
+  }
+}
+
+function loadNotified() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(notifiedKey));
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+// 하루에 한 번만, 설정한 시각부터 1시간 안에 탭이 열려 있으면 알립니다.
+function checkReminders() {
+  if (!notifySupported || Notification.permission !== "granted") return;
+  const now = new Date();
+  const today = todayText();
+  const notified = loadNotified();
+  let changed = false;
+
+  myLists.forEach(function (list) {
+    const hour = reminderHours[list.reminder];
+    if (hour === undefined || list.completed || list.date > today) return;
+    if (notified[list.id] === today || remainingWords(list) === 0) return;
+    const minutes = now.getHours() * 60 + now.getMinutes() - hour * 60;
+    if (!forceNotifyNow && (minutes < 0 || minutes >= 60)) return;
+    if (sendReminder(list)) {
+      notified[list.id] = today;
+      changed = true;
+    }
+  });
+
+  if (changed) {
+    try {
+      localStorage.setItem(notifiedKey, JSON.stringify(notified));
+    } catch {
+      // 기록하지 못하면 같은 시간대에 한 번 더 알릴 수 있습니다.
+    }
+  }
+}
+
+myListNotifyButton.addEventListener("click", async function () {
+  const list = myLists.find(function (entry) {
+    return entry.id === openDetailId;
+  });
+  if (!list || !notifySupported) return;
+
+  if (Notification.permission === "granted") {
+    myListNotifyText.textContent = sendReminder(list)
+      ? "테스트 알림을 보냈어요. 화면 구석에 알림이 보이지 않으면 컴퓨터의 알림 설정을 확인해 주세요."
+      : "이 브라우저에서는 페이지에서 알림을 보낼 수 없어요.";
+    return;
+  }
+
+  await Notification.requestPermission();
+  renderMyListReminder(list);
+  checkReminders();
+  // 차단을 골라 버튼이 사라지면 초점이 갈 곳을 잃지 않도록 제목으로 옮깁니다.
+  if (myListNotifyButton.hidden) {
+    myListDetailTitle.focus();
+  }
+});
+
+window.setInterval(checkReminders, 30000);
+document.addEventListener("visibilitychange", checkReminders);
+checkReminders();
 
 // ----- 14주차: 무료 사전 API로 한국어 뜻·발음·영어 뜻 불러오기 -----
 // 한국어 뜻: MyMemory 번역 API(키 없음, 하루 약 5,000자). 발음·영어 뜻: Free Dictionary API.
@@ -1026,10 +1161,7 @@ myListWords.addEventListener("change", function (event) {
 
   event.target.closest(".word-card").classList.toggle("is-learned", event.target.checked);
   renderMyListProgress(list);
-  const remaining = getListWords(list).length - list.learned.length;
-  if (list.reminder) {
-    myListReminderText.textContent = `복습 알림 설정됨: 매일 ${list.reminder} · 오늘 남은 단어 ${remaining}개`;
-  }
+  renderMyListReminder(list);
 });
 
 // 14주차 수업 예제(05·06) 적용: 저장 뒤 필터 때문에 새 단어장이 가려지지 않도록 '전체'를 고릅니다.
